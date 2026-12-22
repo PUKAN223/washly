@@ -1,0 +1,1 @@
+{ "name": "@washly/dev-broker", "private": true, "type": "module", "dependencies": { "aedes": "^0.51.3" } }

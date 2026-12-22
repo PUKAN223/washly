@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum TxType {
+  TOPUP
+  HOLD
+  RELEASE
+  CAPTURE
+  REFUND
+}
+
+enum BookingStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+enum QueueStatus {
+  WAITING
+  NOTIFIED
+  BOOKED
+  LEFT
+  EXPIRED
+}
+
+model QueueEntry {
+  id        String      @id @default(cuid())
+  seq       Int         @default(autoincrement()) // FIFO order
+  userId    String
+  machineId String
+  status    QueueStatus @default(WAITING)
+  activeKey String?     @unique // "userId:machineId" while active => one place per user per machine
+  expiresAt DateTime?
+  createdAt DateTime    @default(now())
+  @@index([machineId, status])
+}
+
+enum CmdStatus {
+  SENT
+  ACKED
+  REJECTED
+  TIMEOUT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  avatar       String? // small data: URL, resized by the client
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+  wallet       Wallet?
+  bookings     Booking[]
+}
+
+// Credits are integers. available = balance - held.
+model Wallet {
+  userId  String @id
+  user    User   @relation(fields: [userId], references: [id])
+  balance Int    @default(0)
+  held    Int    @default(0)
+  txs     WalletTx[]
+}
+
+// Append-only ledger. idempotencyKey is globally unique => a retried request can never apply twice.
+model WalletTx {
+  id             String   @id @default(cuid())
+  userId         String
+  wallet         Wallet   @relation(fields: [userId], references: [userId])
+  type           TxType
+  amount         Int
+  idempotencyKey String   @unique
+  bookingId      String?
+  createdAt      DateTime @default(now())
+  @@index([userId, createdAt])
+}
+
+model Machine {
+  id              String  @id
+  name            String
+  capacityKg      Int     @default(10)
+  simulatorToken  String? // read-only pairing token for the iPad display
+  outOfOrder      Boolean @default(false) // broken / under repair: no booking, no queue
+  activeBookingId String? @unique   // atomic "machine busy" lock
+  bookings        Booking[]
+}
+
+model Program {
+  key         String  @id
+  nameTh      String
+  duration    Int     // seconds (real); API may scale for demos
+  price       Int
+  description String
+  suitableFor String
+  active      Boolean @default(true)
+}
+
+model Booking {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  machineId      String
+  machine        Machine       @relation(fields: [machineId], references: [id])
+  programKey     String
+  price          Int
+  duration       Int
+  status         BookingStatus @default(PENDING)
+  commandId      String        @unique
+  idempotencyKey String
+  createdAt      DateTime      @default(now())
+  startedAt      DateTime?
+  endedAt        DateTime?
+  commands       Command[]
+  @@unique([userId, idempotencyKey])
+}
+
+model Command {
+  id        String    @id        // = command_id sent over MQTT
+  bookingId String?
+  booking   Booking?  @relation(fields: [bookingId], references: [id])
+  machineId String
+  action    String
+  status    CmdStatus @default(SENT)
+  error     String?
+  createdAt DateTime  @default(now())
+}

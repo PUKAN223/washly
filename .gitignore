@@ -1,0 +1,10 @@
+node_modules
+.next
+.pio
+.env
+*.log
+infra/dev-db/data
+screenshots/
+!docs/screenshots/
+*.tsbuildinfo
+.simtok

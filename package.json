@@ -1,0 +1,13 @@
+{
+  "name": "washly",
+  "private": true,
+  "workspaces": ["apps/*", "infra/*"],
+  "scripts": {
+    "db": "bun run infra/dev-db/index.ts",
+    "test": "bun run --cwd apps/api test",
+    "broker": "bun run infra/dev-broker/index.ts",
+    "api": "bun run --cwd apps/api dev",
+    "web": "bun run --cwd apps/web dev",
+    "fake-device": "bun run apps/api/scripts/fake-device.ts"
+  }
+}

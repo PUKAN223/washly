@@ -1,0 +1,18 @@
+{
+  "name": "@washly/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts", "test": "bun test ./test", "db:push": "prisma db push", "db:seed": "bun prisma/seed.ts"
+  },
+  "dependencies": {
+    "@elysiajs/cors": "latest",
+    "@elysiajs/jwt": "^1.4.2",
+    "@prisma/client": "6",
+    "elysia": "latest",
+    "mqtt": "^5.10.0"
+  },
+  "devDependencies": {
+    "prisma": "6"
+  }
+}
