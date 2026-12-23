@@ -11,6 +11,7 @@ import BookingList from "@/components/BookingList";
 import { ErrorAlert, Empty } from "@/components/app";
 import UserAvatar from "@/components/UserAvatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import CountUp from "@/components/CountUp";
 
 export default function Home() {
   const { user } = useAuth();
@@ -46,7 +47,7 @@ export default function Home() {
           </div>
         </Link>
         <Link href="/wallet" aria-label="เครดิตคงเหลือ และเติมเครดิต" className="flex h-11 shrink-0 items-center gap-2 rounded-full border bg-card pl-3 pr-1.5 font-bold tabular-nums">
-          <Coins className="size-5 text-amber-500" />{wallet.data?.available ?? "–"}
+          <Coins className="size-5 text-amber-500" /><CountUp value={wallet.data?.available} />
           <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground"><Plus className="size-4" /></span>
         </Link>
       </header>

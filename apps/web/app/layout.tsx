@@ -5,6 +5,7 @@ import { AuthProvider } from "@/lib/auth";
 import { Toaster } from "@/components/ui/sonner";
 import { ServiceWorker } from "@/components/Pwa";
 import Splash from "@/components/Splash";
+import NetBanner from "@/components/NetBanner";
 
 // LINE Seed Sans TH (SIL Open Font License), self-hosted so phones and the iPad get it too.
 const thai = localFont({
@@ -22,7 +23,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="th" className={thai.variable}>
-      <body className="font-sans antialiased"><AuthProvider>{children}<Splash /></AuthProvider><Toaster /><ServiceWorker /></body>
+      <body className="font-sans antialiased"><AuthProvider>{children}<Splash /></AuthProvider><Toaster /><NetBanner /><ServiceWorker /></body>
     </html>
   );
 }

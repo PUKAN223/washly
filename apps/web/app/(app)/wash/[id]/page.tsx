@@ -20,6 +20,9 @@ import { ErrorAlert, Loading, PageHeader } from "@/components/app";
 import { useNow } from "@/lib/useMyMachines";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { buzz } from "@/lib/feel";
+import Bubbles from "@/components/Bubbles";
+import CountUp from "@/components/CountUp";
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -75,6 +78,8 @@ function Panel({ machine, reload }: { machine: MachineInfo; reload: () => void }
   useEffect(() => { if (pending && settled) setPending(null); }, [pending, settled]);
   useEffect(() => { if (!pending) return; const t = setTimeout(() => setPending(null), 8000); return () => clearTimeout(t); }, [pending]);
 
+  useEffect(() => { if (mode === "finished") buzz([120, 80, 120]); }, [mode]);
+
   const program = programs.data?.find((p) => p.key === pick);
   const balance = wallet.data?.available;
   const short = !!program && balance !== undefined && balance < program.price;
@@ -85,12 +90,12 @@ function Panel({ machine, reload }: { machine: MachineInfo; reload: () => void }
   const refresh = () => { reload(); bookings.reload(); wallet.reload(); queue.reload(); line.reload(); };
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
-    try { await fn(); toast.success(ok); } catch (e: any) { setPending(null); toast.error(e.message); } finally { setBusy(false); refresh(); }
+    try { await fn(); buzz(); toast.success(ok); } catch (e: any) { setPending(null); toast.error(e.message); } finally { setBusy(false); refresh(); }
   };
   const start = async () => {
     if (!program || busy) return;
     setBusy(true); setErr(null); setPending("start");
-    try { await api("/api/bookings", { body: { machine_id: machine.id, program: program.key }, idem: idem.current }); setOpen(false); toast.success("เครื่องเริ่มซักแล้ว"); refresh(); }
+    try { await api("/api/bookings", { body: { machine_id: machine.id, program: program.key }, idem: idem.current }); setOpen(false); buzz(60); toast.success("เครื่องเริ่มซักแล้ว"); refresh(); }
     catch (e: any) { setPending(null); setErr(e.message); } finally { setBusy(false); }
   };
 
@@ -103,8 +108,9 @@ function Panel({ machine, reload }: { machine: MachineInfo; reload: () => void }
       <header className="flex h-12 items-center gap-2">
         <Link href="/wash" aria-label="เลือกเครื่องอื่น" className="-ml-2 grid size-11 place-items-center"><ArrowLeft className="size-6" /></Link>
         <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{title}</h1>
-        <Link href="/wallet" className="flex h-10 items-center gap-2 rounded-full border bg-card px-4 text-sm font-bold tabular-nums" aria-label="เครดิตคงเหลือ"><Coins className="size-4 text-amber-500" />{balance ?? "–"}</Link>
+        <Link href="/wallet" className="flex h-10 items-center gap-2 rounded-full border bg-card px-4 text-sm font-bold tabular-nums" aria-label="เครดิตคงเหลือ"><Coins className="size-4 text-amber-500" /><CountUp value={balance} /></Link>
       </header>
+      {mode === "finished" && <Bubbles />}
 
       {mode === "busy" ? <QueueBoard line={line.data} rem={rem} washing={washing} progress={progress} done={state === "COMPLETED"} />
       : mode === "running" || mode === "finished" ? (() => {
@@ -155,7 +161,7 @@ function Panel({ machine, reload }: { machine: MachineInfo; reload: () => void }
         {mode === "busy" && !line.data?.current?.isMe && <p className="text-center text-xs text-muted-foreground">ถึงคิวแล้วจะแจ้งเตือน และต้องเริ่มภายใน 3 นาที</p>}
         {mode === "busy" && !line.data?.current?.isMe && (mine
           ? <AlertDialog>
-              <AlertDialogTrigger asChild><Button variant="outline" className="h-12 w-full rounded-2xl" disabled={busy}><LogOut />ออกจากคิว</Button></AlertDialogTrigger>
+              <AlertDialogTrigger asChild><Button variant="outline" className="h-12 w-full rounded-2xl" disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : <LogOut />}ออกจากคิว</Button></AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader><AlertDialogTitle>ออกจากคิว?</AlertDialogTitle><AlertDialogDescription>ลำดับที่ {mine.position} ของคุณจะหายไป</AlertDialogDescription></AlertDialogHeader>
                 <AlertDialogFooter><AlertDialogCancel>รอต่อ</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => run(() => api(`/api/machines/${machine.id}/queue`, { method: "DELETE" }), "ออกจากคิวแล้ว")}>ออกจากคิว</AlertDialogAction></AlertDialogFooter>
@@ -164,7 +170,7 @@ function Panel({ machine, reload }: { machine: MachineInfo; reload: () => void }
           : <Button size="lg" className="h-14 w-full rounded-2xl text-lg" disabled={busy} onClick={() => {
               if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
               run(() => api(`/api/machines/${machine.id}/queue`, { method: "POST" }), "เข้าคิวแล้ว จะแจ้งเตือนเมื่อถึงคิว");
-            }}><ListPlus />เข้าคิว</Button>)}
+            }}>{busy ? <Loader2 className="animate-spin" /> : <ListPlus />}เข้าคิว</Button>)}
       </div>
 
       <Drawer open={open} onOpenChange={(v) => !busy && setOpen(v)}>

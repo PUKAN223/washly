@@ -5,6 +5,8 @@ import PromptPayDrawer from "@/components/PromptPayDrawer";
 import PayMethods from "@/components/PayMethods";
 import { ArrowDownLeft, ArrowUpRight, Lock, Undo2, Receipt, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
+import CountUp from "@/components/CountUp";
+import { buzz } from "@/lib/feel";
 import { api, newKey } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import Peek from "@/components/Peek";
@@ -31,7 +33,7 @@ export default function WalletPage() {
   // on opening the page, and after closing the QR sheet: collect payments made in the meantime
   useEffect(() => {
     if (paying !== null) return;
-    const check = () => settlePending().then((paid) => { if (paid) { toast.success(`เติม ${paid} เครดิตแล้ว`); refresh(); } });
+    const check = () => settlePending().then((paid) => { if (paid) { buzz(60); toast.success(`เติม ${paid} เครดิตแล้ว`); refresh(); } });
     check();
     window.addEventListener("focus", check);
     return () => window.removeEventListener("focus", check);
@@ -39,7 +41,7 @@ export default function WalletPage() {
   const topup = async (amount: number) => {
     if (config.data?.promptpay) { setPaying(amount); return; }
     if (busy) return; setBusy(true);
-    try { await api("/api/wallet/topup/mock", { body: { amount }, idem: newKey() }); toast.success(`เติม ${amount} เครดิตแล้ว`); refresh(); }
+    try { await api("/api/wallet/topup/mock", { body: { amount }, idem: newKey() }); buzz(60); toast.success(`เติม ${amount} เครดิตแล้ว`); refresh(); }
     catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
   return (
@@ -49,7 +51,7 @@ export default function WalletPage() {
       <Card className="relative overflow-hidden border-0 bg-primary text-primary-foreground"><CardContent>
         <Peek pose="coinpeek" className="absolute bottom-0 right-3 w-28" />
         <p className="text-sm font-semibold">เครดิต</p>
-        {w.data ? <p className="text-5xl font-bold tabular-nums">{w.data.available}</p> : <Skeleton className="mt-2 h-12 w-32 bg-white/30" />}
+        {w.data ? <p className="text-5xl font-bold tabular-nums"><CountUp value={w.data.available} /></p> : <Skeleton className="mt-2 h-12 w-32 bg-white/30" />}
       </CardContent></Card>
       {config.data?.promptpay && <section><SectionTitle>ช่องทางชำระเงิน</SectionTitle><PayMethods /></section>}
       <section><SectionTitle>{config.data?.promptpay ? "เติมเครดิต" : "เติมเครดิต (ทดลอง)"}</SectionTitle>

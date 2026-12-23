@@ -67,10 +67,17 @@
   :where(button, a):active:not(:disabled) { scale: .96; }
 }
 /* screens slide in from the side you are heading to; "backwards" leaves no transform behind afterwards */
-@keyframes slide-from-right { from { transform: translateX(100%); } }
-@keyframes slide-from-left { from { transform: translateX(-100%); } }
+/* a short slide with a fade: a full-width slide started from a blank screen and read as a flash */
+@keyframes slide-from-right { from { transform: translateX(28px); opacity: 0; } }
+@keyframes slide-from-left { from { transform: translateX(-28px); opacity: 0; } }
 .page-next { animation: slide-from-right .3s cubic-bezier(.22,.8,.24,1) backwards; }
 .page-prev { animation: slide-from-left .3s cubic-bezier(.22,.8,.24,1) backwards; }
+/* soap bubbles for good news */
+.bubbles span { position: absolute; bottom: -48px; border-radius: 9999px; border: 2px solid #55b5ff; background: radial-gradient(circle at 30% 30%, #fff 0 18%, #dbeeffaa 45%, #9fd3ff55); animation: rise 2.4s ease-out both; }
+@keyframes rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .95; } 100% { transform: translateY(-85dvh) translateX(12px); opacity: 0; } }
+@keyframes wiggle { 20% { transform: rotate(-9deg) scale(1.06); } 45% { transform: rotate(8deg) scale(1.08); } 70% { transform: rotate(-4deg); } }
+.wiggle { animation: wiggle .6s ease-in-out; }
+@media (prefers-reduced-motion: reduce) { .bubbles { display: none; } .wiggle { animation: none; } }
 @keyframes pop { 40% { transform: translateY(-4px) scale(1.18); } }
 .pop { animation: pop .35s ease-out; }
 @media (prefers-reduced-motion: reduce) { .page-next, .page-prev, .pop { animation: none; } :where(button, a):active:not(:disabled) { scale: 1; } }

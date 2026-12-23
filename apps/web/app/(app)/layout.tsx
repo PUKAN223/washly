@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { WELCOMED_KEY } from "@/lib/welcome";
 import QueueNotice from "@/components/QueueNotice";
+import LevelUp from "@/components/LevelUp";
 import TabBar from "@/components/TabBar";
 import { Loading } from "@/components/app";
 
@@ -14,7 +15,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (!ready || !user) return <div className="mx-auto max-w-md p-5"><Loading rows={4} /></div>;
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(5rem+env(safe-area-inset-bottom))]">
-      <QueueNotice />{children}<TabBar />
+      <QueueNotice /><LevelUp />{children}<TabBar />
     </main>
   );
 }
