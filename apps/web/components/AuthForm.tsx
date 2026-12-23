@@ -50,6 +50,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       </Card>
       </div>
       <p className="text-center text-sm text-muted-foreground">{isLogin ? "ยังไม่มีบัญชี?" : "มีบัญชีแล้ว?"} <Link href={isLogin ? "/register" : "/login"} className="font-semibold text-primary">{isLogin ? "สมัครสมาชิก" : "เข้าสู่ระบบ"}</Link></p>
+      <Link href="/config" className="text-center text-xs text-muted-foreground underline">ตั้งค่าเซิร์ฟเวอร์</Link>
     </main>
   );
 }

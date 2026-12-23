@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, KeyRound, Loader2, LogOut, Mail, Pencil, Save, UserRound, WashingMachine, type LucideIcon } from "lucide-react";
+import { Camera, KeyRound, Loader2, LogOut, Mail, Pencil, Save, Server, UserRound, WashingMachine, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { useApi, type Stats } from "@/lib/hooks";
@@ -120,6 +121,7 @@ export default function Account() {
       <Button variant="outline" className="h-12 w-full rounded-2xl bg-card" onClick={() => setEditing(true)}><Pencil />แก้ไขโปรไฟล์</Button>
 
       <div className="mt-auto"><InstallApp /></div>
+      <Button asChild variant="outline" className="h-12 w-full rounded-2xl bg-card"><Link href="/config"><Server />ตั้งค่าเซิร์ฟเวอร์</Link></Button>
       <Button variant="outline" className="h-12 w-full rounded-2xl text-destructive" onClick={() => { logout(); router.replace("/login"); }}><LogOut />ออกจากระบบ</Button>
     </div>
   );

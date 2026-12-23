@@ -1,5 +1,14 @@
-// Default: same host the page was opened from, port 3001 (localhost and LAN both work). Set NEXT_PUBLIC_API_URL in production.
-export const API = process.env.NEXT_PUBLIC_API_URL ?? (typeof window === "undefined" ? "http://localhost:3001" : `${location.protocol}//${location.hostname}:3001`);
+// Priority: address saved on this device (/config) > NEXT_PUBLIC_API_URL > same host as the page, port 3001.
+// Set only from the /config form, never from a URL parameter: a crafted link must not redirect logins.
+const URL_KEY = "washly_api_url";
+export const defaultApi = () => process.env.NEXT_PUBLIC_API_URL ?? (typeof window === "undefined" ? "http://localhost:3001" : `${location.protocol}//${location.hostname}:3001`);
+export const savedApi = () => (typeof window === "undefined" ? null : localStorage.getItem(URL_KEY));
+export const API = savedApi() ?? defaultApi();
+/** null restores the default. The login token belongs to the old server, so it is dropped. */
+export function saveApi(url: string | null) {
+  if ((url ?? defaultApi()) !== API) localStorage.removeItem("washly_token");
+  if (url) localStorage.setItem(URL_KEY, url); else localStorage.removeItem(URL_KEY);
+}
 export class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
 
 const TH: Record<string, string> = {
@@ -22,7 +31,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     method: opts.method ?? (opts.body ? "POST" : "GET"),
     headers: { ...(opts.body ? { "content-type": "application/json" } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...(opts.idem ? { "idempotency-key": opts.idem } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
+  }).catch(() => { throw new ApiError(0, "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้"); });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new ApiError(r.status, th(data.error ?? "เกิดข้อผิดพลาด"));
   return data as T;
