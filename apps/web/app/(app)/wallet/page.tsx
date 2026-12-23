@@ -45,7 +45,7 @@ export default function WalletPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="กระเป๋าเงิน" />
-      <ErrorAlert msg={w.error} />
+      <ErrorAlert msg={w.data ? null : w.error} />
       <Card className="relative overflow-hidden border-0 bg-primary text-primary-foreground"><CardContent>
         <Peek pose="coinpeek" className="absolute bottom-0 right-3 w-28" />
         <p className="text-sm font-semibold">เครดิต</p>

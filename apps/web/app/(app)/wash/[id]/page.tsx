@@ -1,6 +1,6 @@
 "use client";
 // The one screen: a washing machine. It always shows what is happening and ONE thing to do next.
-import { use, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Clock, Coins, ListPlus, Loader2, LogOut, PackageCheck, Play, Plus, Wallet, WashingMachine, X } from "lucide-react";
 import { PROGRAM_ICON } from "@/lib/icons";
@@ -54,9 +54,11 @@ function Panel({ machine, reload }: { machine: MachineInfo; reload: () => void }
   const idem = useRef(""); // one key per confirmation: double taps and retries never charge twice
   const clockNow = useNow();
 
-  const now = sse ?? machine.live;
-  const rem = sse ? ticking : now?.remaining_time ?? 0; // no 00:00 flash before the stream connects
-  const connected = !!now?.connected && (live || !sse);
+  // If the stream is not up (not yet, or it dropped) use the polled value: a short drop must not flash "offline".
+  const streaming = live && !!sse;
+  const now = streaming ? sse! : machine.live;
+  const rem = streaming ? ticking : now?.remaining_time ?? 0;
+  const connected = !!now?.connected;
   const state = (connected ? now!.state : "OFFLINE") as WmState;
   const latest = bookings.data?.find((b) => b.machineId === machine.id && (b.status === "RUNNING" || b.status === "COMPLETED"));
   const running = latest?.status === "RUNNING" ? latest : undefined;
@@ -64,7 +66,14 @@ function Panel({ machine, reload }: { machine: MachineInfo; reload: () => void }
   const detail = useApi<BookingT>(running ? `/api/bookings/${running.id}` : null, 5000);
   const mine = queue.data?.find((q) => q.machineId === machine.id);
   const free = state === "IDLE" && !machine.busy && (machine.queueLength === 0 || mine?.status === "NOTIFIED");
-  const mode = state === "OFFLINE" ? "offline" : running ? "running" : finished ? "finished" : free ? "free" : "busy";
+  const actual = state === "OFFLINE" ? "offline" : running ? "running" : finished ? "finished" : free ? "free" : "busy";
+  // After my own start/collect the stream, bookings and machine list catch up at different moments.
+  // Stay on the screen I was on until they agree, instead of flashing "machine not free".
+  const [pending, setPending] = useState<"start" | "collect" | null>(null);
+  const settled = actual === "offline" || (pending === "start" ? !!running : free);
+  const mode = !pending || settled ? actual : pending === "start" ? "free" : "finished";
+  useEffect(() => { if (pending && settled) setPending(null); }, [pending, settled]);
+  useEffect(() => { if (!pending) return; const t = setTimeout(() => setPending(null), 8000); return () => clearTimeout(t); }, [pending]);
 
   const program = programs.data?.find((p) => p.key === pick);
   const balance = wallet.data?.available;
@@ -76,13 +85,13 @@ function Panel({ machine, reload }: { machine: MachineInfo; reload: () => void }
   const refresh = () => { reload(); bookings.reload(); wallet.reload(); queue.reload(); line.reload(); };
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
-    try { await fn(); toast.success(ok); } catch (e: any) { toast.error(e.message); } finally { setBusy(false); refresh(); }
+    try { await fn(); toast.success(ok); } catch (e: any) { setPending(null); toast.error(e.message); } finally { setBusy(false); refresh(); }
   };
   const start = async () => {
     if (!program || busy) return;
-    setBusy(true); setErr(null);
+    setBusy(true); setErr(null); setPending("start");
     try { await api("/api/bookings", { body: { machine_id: machine.id, program: program.key }, idem: idem.current }); setOpen(false); toast.success("เครื่องเริ่มซักแล้ว"); refresh(); }
-    catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+    catch (e: any) { setPending(null); setErr(e.message); } finally { setBusy(false); }
   };
 
   // my turn: how long I still have to start before it passes to the next person
@@ -99,8 +108,8 @@ function Panel({ machine, reload }: { machine: MachineInfo; reload: () => void }
 
       {mode === "busy" ? <QueueBoard line={line.data} rem={rem} washing={washing} progress={progress} done={state === "COMPLETED"} />
       : mode === "running" || mode === "finished" ? (() => {
-        const b = (running ?? finished)!;
-        return <WashProgress state={state} rem={rem} progress={progress} done={mode === "finished"} line={line.data}
+        const b = (running ?? finished ?? latest)!;
+        return <WashProgress state={state} rem={rem} progress={progress} done={mode === "finished" || state === "COMPLETED"} line={line.data}
           program={{ name: programs.data?.find((p) => p.key === b.programKey)?.nameTh ?? "–", Icon: PROGRAM_ICON[b.programKey] ?? PROGRAM_ICON.normal, price: b.price }} />;
       })() : (
         // idle: same drum, steps and type scale as the washing screen
@@ -127,7 +136,7 @@ function Panel({ machine, reload }: { machine: MachineInfo; reload: () => void }
           </div>
           {short
             ? <Button asChild size="lg" className="h-14 w-full rounded-2xl text-lg"><Link href="/wallet"><Plus />เติมเครดิต</Link></Button>
-            : <Button size="lg" className="h-14 w-full rounded-2xl text-lg" disabled={!program || balance === undefined} onClick={() => { idem.current = newKey(); setErr(null); setOpen(true); }}><Play />เริ่มซัก</Button>}
+            : <Button size="lg" className="h-14 w-full rounded-2xl text-lg" disabled={!program || balance === undefined || !!pending} onClick={() => { idem.current = newKey(); setErr(null); setOpen(true); }}><Play />เริ่มซัก</Button>}
         </>}
 
         {mode === "running" && cancelLeft > 0 && (
@@ -140,8 +149,8 @@ function Panel({ machine, reload }: { machine: MachineInfo; reload: () => void }
           </AlertDialog>
         )}
 
-        {mode === "finished" && <Button size="lg" className="h-14 w-full rounded-2xl text-lg" disabled={busy}
-          onClick={() => run(() => api(`/api/bookings/${finished!.id}/collect`, { method: "POST", body: {} }), "ขอบคุณที่ใช้บริการ")}>{busy ? <Loader2 className="animate-spin" /> : <PackageCheck />}นำผ้าออกแล้ว</Button>}
+        {mode === "finished" && <Button size="lg" className="h-14 w-full rounded-2xl text-lg" disabled={busy || !!pending}
+          onClick={() => { setPending("collect"); run(() => api(`/api/bookings/${finished!.id}/collect`, { method: "POST", body: {} }), "ขอบคุณที่ใช้บริการ"); }}>{busy ? <Loader2 className="animate-spin" /> : <PackageCheck />}นำผ้าออกแล้ว</Button>}
 
         {mode === "busy" && !line.data?.current?.isMe && <p className="text-center text-xs text-muted-foreground">ถึงคิวแล้วจะแจ้งเตือน และต้องเริ่มภายใน 3 นาที</p>}
         {mode === "busy" && !line.data?.current?.isMe && (mine

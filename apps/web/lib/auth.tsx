@@ -2,7 +2,7 @@
 import { useCallback, useEffect } from "react";
 import { Provider } from "react-redux";
 import { setupListeners } from "@reduxjs/toolkit/query";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { apiSlice, signedIn, signedOut, store, useAppDispatch, useAppSelector, type User } from "./store";
 
 export type { User };
@@ -13,7 +13,10 @@ function Session({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const off = setupListeners(store.dispatch);
     if (!localStorage.getItem("washly_token")) dispatch(signedOut());
-    else api<User>("/api/auth/me").then((u) => dispatch(signedIn(u))).catch(() => { localStorage.removeItem("washly_token"); dispatch(signedOut()); });
+    else api<User>("/api/auth/me").then((u) => dispatch(signedIn(u))).catch((e) => {
+      if (e instanceof ApiError && e.status === 401) localStorage.removeItem("washly_token"); // keep the login through a network blip
+      dispatch(signedOut());
+    });
     return off;
   }, [dispatch]);
   return <>{children}</>;
