@@ -1,7 +1,8 @@
 // Priority: address saved on this device (/config) > NEXT_PUBLIC_API_URL > same host as the page, port 3001.
 // Set only from the /config form, never from a URL parameter: a crafted link must not redirect logins.
 const URL_KEY = "washly_api_url";
-export const defaultApi = () => process.env.NEXT_PUBLIC_API_URL ?? (typeof window === "undefined" ? "http://localhost:3001" : `${location.protocol}//${location.hostname}:3001`);
+// A trailing slash would turn every request into "//api/...", which the API answers with "not found".
+export const defaultApi = () => (process.env.NEXT_PUBLIC_API_URL ?? (typeof window === "undefined" ? "http://localhost:3001" : `${location.protocol}//${location.hostname}:3001`)).replace(/\/+$/, "");
 export const savedApi = () => (typeof window === "undefined" ? null : localStorage.getItem(URL_KEY));
 export const API = savedApi() ?? defaultApi();
 /** null restores the default. The login token belongs to the old server, so it is dropped. */
